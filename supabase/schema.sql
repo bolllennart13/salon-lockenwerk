@@ -16,7 +16,8 @@ create table if not exists public.services (
 insert into public.services (id, name, price_eur, minutes, sort) values
   ('damen',  'Damenhaarschnitt', 45, 60, 1),
   ('herren', 'Herrenhaarschnitt', 25, 30, 2),
-  ('bart',   'Bart trimmen',      15, 30, 3)
+  ('bart',   'Bart trimmen',      15, 30, 3),
+  ('faerben', 'Färben',           60, 90, 4)
 on conflict (id) do update
   set name = excluded.name, price_eur = excluded.price_eur,
       minutes = excluded.minutes, sort = excluded.sort;
@@ -102,6 +103,10 @@ begin
      or p_time + make_interval(mins => v_svc.minutes) > time '18:00'
      or p_time + make_interval(mins => v_svc.minutes) <= p_time then
     raise exception 'invalid_time';
+  end if;
+  -- Mittagspause 13–14 Uhr: kein Termin darf hineinreichen
+  if p_time < time '14:00' and p_time + make_interval(mins => v_svc.minutes) > time '13:00' then
+    raise exception 'lunch';
   end if;
   if p_day + p_time <= v_now then raise exception 'past'; end if;
 

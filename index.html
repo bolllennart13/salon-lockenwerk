@@ -101,6 +101,7 @@ input{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:2px 
       <h2>Uhrzeit</h2>
       <div class="times" id="times"></div>
       <p class="hint" id="timeHint">Bitte zuerst eine Leistung und einen Tag wählen.</p>
+      <p class="hint">Mittagspause von 13 bis 14 Uhr.</p>
     </section>
     <section>
       <h2>Ihre Angaben</h2>
@@ -160,9 +161,12 @@ const sb = DEMO ? null : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY
 let SERVICES = [
   {id:'damen', name:'Damenhaarschnitt', price_eur:45, minutes:60},
   {id:'herren', name:'Herrenhaarschnitt', price_eur:25, minutes:30},
-  {id:'bart', name:'Bart trimmen', price_eur:15, minutes:30}
+  {id:'bart', name:'Bart trimmen', price_eur:15, minutes:30},
+  {id:'faerben', name:'Färben', price_eur:60, minutes:90}
 ];
 const OPEN = 9*60, CLOSE = 18*60;
+const LUNCH = [13*60, 14*60];   // Mittagspause: kein Termin darf hineinreichen
+const hitsLunch = (start,mins) => start < LUNCH[1] && start+mins > LUNCH[0];
 const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
 const WDL = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 const MON = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
@@ -198,6 +202,7 @@ const api = {
   async book(a){
     if (DEMO){
       const s=SERVICES.find(x=>x.id===a.p_service), t=await api.taken(), need=[];
+      if (hitsLunch(toMin(a.p_time),s.minutes)) throw {message:'lunch'};
       for(let m=toMin(a.p_time);m<toMin(a.p_time)+s.minutes;m+=30)need.push(hm(m));
       if (t.some(x=>x.day===a.p_day&&need.includes(x.slot.slice(0,5)))) throw {message:'slot_taken'};
       demoStore.push({id:'d'+Date.now()+Math.random().toString(36).slice(2),service_id:s.id,day:a.p_day,start_time:a.p_time,name:a.p_name,phone:a.p_phone}); saveDemo();
@@ -228,6 +233,7 @@ function freeTimes(){
   const s=SERVICES.find(x=>x.id===st.svc), busy=new Set(st.taken.filter(t=>t.day===st.day).map(t=>t.slot.slice(0,5)));
   const now=berlinNow(), out=[];
   for(let m=OPEN;m+s.minutes<=CLOSE;m+=30){
+    if(hitsLunch(m,s.minutes)) continue;
     let ok=!(st.day===now.date&&m<=now.min);
     for(let k=m;k<m+s.minutes;k+=30) if(busy.has(hm(k))) ok=false;
     out.push({t:hm(m),ok});
@@ -260,6 +266,7 @@ $('times').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 
 const MSG={slot_taken:'Diese Zeit wurde gerade von jemand anderem gebucht. Bitte eine andere Uhrzeit wählen.',
   invalid_name:'Bitte geben Sie Ihren Namen an.',invalid_phone:'Bitte eine gültige Telefonnummer angeben.',
+  lunch:'Zwischen 13 und 14 Uhr ist Mittagspause. Bitte eine andere Uhrzeit wählen.',
   past:'Diese Uhrzeit liegt schon in der Vergangenheit.',closed:'An diesem Tag ist der Salon geschlossen.'};
 $('form').addEventListener('submit',async e=>{
   e.preventDefault(); showErr('');
