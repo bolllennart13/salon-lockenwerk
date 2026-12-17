@@ -72,7 +72,7 @@ input{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:2px 
 </style>
 </head>
 <body>
-<div class="demo" id="demo" hidden>Demo-Modus: noch keine Datenbank verbunden – Buchungen werden nicht gespeichert.</div>
+<div class="demo" id="demo" hidden>Testmodus: Termine werden nur in diesem Browser gespeichert.</div>
 <header>
   <svg viewBox="0 0 200 200" aria-hidden="true" fill="none" stroke-linecap="round">
     <path d="M100 30c-40 0-60 30-50 55s45 30 55 8-10-35-25-25 0 30 15 20" stroke="#ff6f9f" stroke-width="10"/>
@@ -179,7 +179,11 @@ const toMin = t => { const [h,m]=t.split(':').map(Number); return h*60+m; };
 const longDate = iso => { const [y,m,d]=iso.split('-').map(Number); return `${WDL[dow(iso)]}, ${d}. ${MON[m-1]} ${y}`; };
 
 // ---- Datenzugriff (Supabase oder Demo im Speicher) ----
-const demoStore = [];
+// Testmodus ohne Datenbank: Termine bleiben nur in diesem Browser gespeichert
+const KEY = 'lockenwerk-termine';
+const demoStore = (()=>{ try{ return JSON.parse(localStorage.getItem(KEY))||[]; }catch(e){ return []; } })();
+const saveDemo = () => { try{ localStorage.setItem(KEY, JSON.stringify(demoStore)); }catch(e){} };
+addEventListener('storage', e => { if(e.key===KEY){ demoStore.splice(0,demoStore.length,...JSON.parse(e.newValue||'[]')); if(!$('salon').hidden) loadAppts(); else loadTaken(); } });
 const api = {
   async services(){
     if (DEMO) return SERVICES;
@@ -196,7 +200,7 @@ const api = {
       const s=SERVICES.find(x=>x.id===a.p_service), t=await api.taken(), need=[];
       for(let m=toMin(a.p_time);m<toMin(a.p_time)+s.minutes;m+=30)need.push(hm(m));
       if (t.some(x=>x.day===a.p_day&&need.includes(x.slot.slice(0,5)))) throw {message:'slot_taken'};
-      demoStore.push({id:'d'+Date.now()+Math.random().toString(36).slice(2),service_id:s.id,day:a.p_day,start_time:a.p_time,name:a.p_name,phone:a.p_phone});
+      demoStore.push({id:'d'+Date.now()+Math.random().toString(36).slice(2),service_id:s.id,day:a.p_day,start_time:a.p_time,name:a.p_name,phone:a.p_phone}); saveDemo();
       return {service:s.name,price_eur:s.price_eur,minutes:s.minutes,day:a.p_day,time:a.p_time};
     }
     const {data,error} = await sb.rpc('book_appointment',a);
@@ -317,7 +321,7 @@ $('appts').addEventListener('click',async e=>{
   if('no' in b.dataset){pendingCancel=null;return loadAppts();}
   if(b.dataset.yes){
     b.disabled=true;
-    if(DEMO){ demoStore.splice(demoStore.findIndex(x=>x.id===b.dataset.yes),1); }
+    if(DEMO){ const i=demoStore.findIndex(x=>x.id===b.dataset.yes); if(i>=0) demoStore.splice(i,1); saveDemo(); }
     else{ const {error}=await sb.rpc('cancel_appointment',{p_id:b.dataset.yes}); if(error){$('listInfo').textContent='Absagen hat nicht geklappt.';b.disabled=false;return;} }
     pendingCancel=null; loadAppts();
   }
