@@ -307,7 +307,7 @@ async function loadAppts(){
     if(!rows.length){ const {data:adm}=await sb.rpc('is_salon_admin'); if(adm===false){$('listInfo').textContent='Dieses Konto ist nicht als Salon-Konto freigeschaltet.';$('appts').innerHTML='';return;} }
   }
   rows.sort((a,b)=>(a.day+a.start_time).localeCompare(b.day+b.start_time));
-  $('listInfo').textContent=`${rows.length} kommende Termine · Stand ${hm(berlinNow().min)} Uhr`;
+  $('listInfo').textContent=`${rows.length} ${rows.length===1?'kommender Termin':'kommende Termine'} · Stand ${hm(berlinNow().min)} Uhr`;
   if(!rows.length){ $('appts').innerHTML='<p class="empty">Noch keine Termine gebucht.</p>'; return; }
   const by={}; rows.forEach(r=>(by[r.day]??=[]).push(r));
   $('appts').innerHTML=Object.entries(by).map(([d,list])=>`<div class="day"><h3>${esc(longDate(d))} · ${list.length} ${list.length===1?'Termin':'Termine'}</h3>${list.map(r=>{
